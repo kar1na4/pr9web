@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Store</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!--
+    Кожен блок заповнюється відповідним JS-компонентом через main.js.
+  -->
+
+  <!-- Заповнюється: Header.js -->
+  <div id="app-header"></div>
+
+  <!-- Заповнюється: Navigation.js (всередині Header) -->
+  <div id="main-nav" style="display:contents"></div>
+
+  <!-- Пошуковий банер — глобальний UI-елемент -->
+  <div class="search-banner" id="searchBanner" hidden aria-live="polite">
+    <div class="container">
+      <span id="searchBannerText"></span>
+      <button class="search-clear-btn" id="searchClearBtn" type="button">✕ Очистити</button>
+    </div>
+  </div>
+
+  <main>
+    <!-- Заповнюється: HomePage + AboutPage + ContactPage + ReviewsPage -->
+    <div id="app-pages"></div>
+  </main>
+
+  <!-- Заповнюється: Toast.js -->
+  <div id="app-toast"></div>
+
+  <!-- Заповнюється: Footer.js -->
+  <div id="app-footer"></div>
+
+  <script type="module" src="main.js"></script>
+
+</body>
+</html>
