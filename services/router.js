@@ -2,10 +2,11 @@
 
 // services/router.js — Клієнтський роутер (History API)
 // Відповідальність: маршрутизація, показ/приховування сторінок
-// Не знає про стейт або компоненти безпосередньо
+// [OPT-2a] Кешування DOM-елементів сторінок замість querySelectorAll при кожному переході
+// [OPT-2b] Ініціалізація сторінки виконується лише один раз
 
 import { setState, getState } from '../store/index.js';
-import { setActiveNav } from '../components/layout/Navigation.js';
+import { setActiveNav }       from '../components/layout/Navigation.js';
 
 const routes = {
   '/':        'home',
@@ -14,14 +15,22 @@ const routes = {
   '/contact': 'contact',
 };
 
-// Реєстр: назва сторінки → функція ініціалізації
-const pageInits = {};
+const pageInits       = {};
+const pageCache       = {};          // [OPT-2a] кеш DOM-елементів сторінок
+const initializedPages = new Set();  // [OPT-2b] сторінки що вже пройшли init
 
-/**
- * Зареєструвати обробник для сторінки (викликається після монтування).
- */
 function registerPageInit(pageName, fn) {
   pageInits[pageName] = fn;
+}
+
+// [OPT-2a] Отримати елемент сторінки з кешу або DOM
+function _getPageEl(pageName) {
+  if (!pageCache[pageName]) {
+    pageCache[pageName] = document.getElementById(
+      'page' + pageName.charAt(0).toUpperCase() + pageName.slice(1)
+    );
+  }
+  return pageCache[pageName];
 }
 
 function navigate(pageName) {
@@ -31,26 +40,29 @@ function navigate(pageName) {
 }
 
 function _showPage(pageName) {
+  const prevPage = getState().currentPage;
   setState({ currentPage: pageName });
 
-  // Показати лише потрібну сторінку
-  document.querySelectorAll('[id^="page"]').forEach(el => {
-    el.hidden = el.id !== 'page' + _capitalize(pageName);
-  });
+  // [OPT-2a] Ховаємо тільки попередню сторінку — не всі через querySelectorAll
+  if (prevPage && prevPage !== pageName) {
+    const prevEl = _getPageEl(prevPage);
+    if (prevEl) prevEl.hidden = true;
+  }
+
+  const nextEl = _getPageEl(pageName);
+  if (nextEl) nextEl.hidden = false;
 
   setActiveNav(pageName);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 
-  // Ініціалізувати логіку сторінки (якщо зареєстровано)
-  pageInits[pageName]?.();
-}
-
-function _capitalize(s) {
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  // [OPT-2b] Ініціалізуємо логіку сторінки лише один раз
+  if (!initializedPages.has(pageName)) {
+    pageInits[pageName]?.();
+    initializedPages.add(pageName);
+  }
 }
 
 function initRouter() {
-  // Делегований обробник кліків по [data-route]
   document.addEventListener('click', e => {
     const link = e.target.closest('[data-route]');
     if (!link) return;
@@ -58,14 +70,12 @@ function initRouter() {
     navigate(link.dataset.route);
   });
 
-  // Кнопки "назад/вперед"
   window.addEventListener('popstate', e => {
     const pageName = e.state?.page ?? 'home';
     setState({ currentPage: pageName });
     _showPage(pageName);
   });
 
-  // Початкова сторінка
   const startPage = routes[location.pathname] || 'home';
   history.replaceState({ page: startPage }, '', location.pathname);
   _showPage(startPage);

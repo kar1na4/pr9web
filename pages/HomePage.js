@@ -2,15 +2,11 @@
 
 // pages/HomePage.js — Контейнерний компонент
 // Відповідальність: логіка головної сторінки
-//   - фільтрація за категорією
-//   - пошук
-//   - додавання до кошика
-// Делегує рендер до UI-компонентів
+// [OPT-5] Кешування DOM-елементів у _initCategoryFilter:
+//         catLinks та productCards зчитуються один раз, не при кожному кліку
 
 import { getState, setState } from '../store/index.js';
-import { showToast } from '../components/ui/Toast.js';
-
-//Дані товарів (у реальному проєкті → services/api.js)
+import { showToast }          from '../components/ui/Toast.js';
 
 const PRODUCTS = [
   { emoji: '📱', name: 'Смартфон Galaxy A55', price: '12 999', category: 'Електроніка' },
@@ -18,7 +14,7 @@ const PRODUCTS = [
   { emoji: '👕', name: 'Футболка чорна',       price: '599',    category: 'Одяг'        },
   { emoji: '🧸', name: "Іграшка 'Ведмедик'",  price: '850',    category: 'Іграшки'     },
   { emoji: '📚', name: 'Підручник JS',          price: '320',    category: 'Книги'       },
-  { emoji: '⚽', name: 'М\'яч футбольний',     price: '450',    category: 'Спорт'       },
+  { emoji: '⚽', name: "М'яч футбольний",      price: '450',    category: 'Спорт'       },
 ];
 
 const CATEGORIES = [
@@ -30,11 +26,6 @@ const CATEGORIES = [
   { emoji: '🧸', label: 'Іграшки'     },
 ];
 
-//Рендер
-
-/**
- * Рендер HTML головної сторінки.
- */
 function renderHomePage() {
   const categoriesHtml = CATEGORIES.map(({ emoji, label }) => `
     <li class="category-card">
@@ -60,7 +51,6 @@ function renderHomePage() {
 
   return `
     <div id="pageHome">
-
       <section class="hero">
         <div class="hero-content">
           <p class="hero-label">Новинки сезону</p>
@@ -69,31 +59,22 @@ function renderHomePage() {
           <a href="#products" class="btn btn-hero">Переглянути товари →</a>
         </div>
       </section>
-
       <section class="categories" id="categories">
         <div class="container">
           <h2 class="section-title">Популярні категорії</h2>
           <ul class="categories-grid">${categoriesHtml}</ul>
         </div>
       </section>
-
       <section class="products" id="products">
         <div class="container">
           <h2 class="section-title">Рекомендовані товари</h2>
           <ul class="products-grid" id="productsGrid">${productsHtml}</ul>
         </div>
       </section>
-
     </div>
   `;
 }
 
-//Логіка
-
-/**
- * Ініціалізувати обробники подій головної сторінки.
- * Викликається один раз після вставки HTML у DOM.
- */
 function initHomePage() {
   _initCart();
   _initCategoryFilter();
@@ -109,7 +90,6 @@ function _initCart() {
 
     const { cartCount } = getState();
     setState({ cartCount: cartCount + 1 });
-
     showToast('«' + btn.dataset.name + '» додано до кошика');
 
     btn.textContent = 'Додано ✓';
@@ -127,6 +107,11 @@ function _initCategoryFilter() {
   const grid = document.querySelector('.categories-grid');
   if (!grid) return;
 
+  // [OPT-5] Кешуємо списки елементів один раз при ініціалізації
+  //         замість querySelectorAll при кожному кліку на категорію
+  const catLinks     = [...document.querySelectorAll('.cat-link')];
+  const productCards = [...document.querySelectorAll('#productsGrid .product-card')];
+
   grid.addEventListener('click', e => {
     e.preventDefault();
     const link = e.target.closest('.cat-link');
@@ -137,11 +122,11 @@ function _initCategoryFilter() {
     const next = activeCategory === clickedCat ? null : clickedCat;
     setState({ activeCategory: next });
 
-    document.querySelectorAll('.cat-link').forEach(el => {
+    // Використовуємо кешовані масиви — без зайвих DOM-запитів
+    catLinks.forEach(el => {
       el.classList.toggle('active', el.dataset.category === next);
     });
-
-    document.querySelectorAll('#productsGrid .product-card').forEach(card => {
+    productCards.forEach(card => {
       card.classList.toggle('hidden', next !== null && card.dataset.category !== next);
     });
 
